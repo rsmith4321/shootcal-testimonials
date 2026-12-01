@@ -93,13 +93,25 @@
 			} );
 		}
 
-		// A click landing on the dialog element itself rather than its inner wrapper
-		// means the backdrop was clicked, since the inner box covers the dialog area.
-		dialog.addEventListener( 'click', function ( event ) {
-			if ( event.target === dialog ) {
-				dialog.close();
-			}
-		} );
+		// Declarative closedby="any" handles light-dismiss in supporting browsers;
+		// keep a pointer-bounds fallback for Safari/iOS where closedBy is absent,
+		// requiring both press and release outside so text-selection drags don't dismiss.
+		if ( ! ( 'closedBy' in HTMLDialogElement.prototype ) ) {
+			var outside = function ( event ) {
+				var r = dialog.getBoundingClientRect();
+				return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+			};
+			var pressedOutside = false;
+			dialog.addEventListener( 'pointerdown', function ( event ) {
+				pressedOutside = outside( event );
+			} );
+			dialog.addEventListener( 'pointerup', function ( event ) {
+				if ( pressedOutside && outside( event ) ) {
+					dialog.close();
+				}
+				pressedOutside = false;
+			} );
+		}
 	}
 
 	var photoSwipeModule;
@@ -289,6 +301,8 @@
 				.replace( '%shown%', shown ).replace( '%total%', total );
 			if ( ! remaining && ! section.querySelector( '[data-sct-next]' ) ) {
 				if ( observer ) { observer.disconnect(); }
+				window.removeEventListener( 'scroll', pump );
+				window.removeEventListener( 'resize', pump );
 				wrap.remove();
 			}
 		}

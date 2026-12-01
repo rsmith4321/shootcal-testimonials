@@ -52,7 +52,7 @@ class Assets {
 
 	/** Follow only referenced synced blocks that can actually contain the form. */
 	private function content_has_form( string $content, array $seen = array() ): bool {
-		if ( has_shortcode( $content, Form::SHORTCODE ) ) { return true; }
+		if ( has_shortcode( $content, Form::SHORTCODE ) || has_block( 'shootcal/testimonial-form', $content ) ) { return true; }
 		if ( ! has_block( 'core/block', $content ) ) { return false; }
 		foreach ( parse_blocks( $content ) as $block ) {
 			if ( $this->block_has_form( $block, $seen ) ) { return true; }
@@ -80,14 +80,16 @@ class Assets {
 	public function enqueue_known_content(): void {
 		$post = get_post();
 		if ( ! $post instanceof \WP_Post ) { return; }
-		$content = $post->post_content;
-		if ( has_shortcode( $content, 'shootcal_testimonials' ) || has_shortcode( $content, Form::SHORTCODE ) || has_block( Block::NAME, $content ) ) {
+		$content  = $post->post_content;
+		$has_list = has_shortcode( $content, 'shootcal_testimonials' ) || has_block( Block::NAME, $content );
+		$has_form = has_shortcode( $content, Form::SHORTCODE ) || has_block( 'shootcal/testimonial-form', $content );
+		if ( $has_list || $has_form ) {
 			$this->register_assets();
 			wp_enqueue_style( SLUG );
-			if ( has_shortcode( $content, 'shootcal_testimonials' ) || has_block( Block::NAME, $content ) || preg_match( '/mode=[\"\']dialog[\"\']/', $content ) ) {
+			if ( $has_list || preg_match( '/mode=[\"\']dialog[\"\']|"mode"\s*:\s*"dialog"/', $content ) ) {
 				wp_enqueue_script( SLUG );
 			}
-			if ( has_shortcode( $content, 'shootcal_testimonials' ) || has_block( Block::NAME, $content ) ) { wp_enqueue_style( SLUG . '-photoswipe' ); }
+			if ( $has_list ) { wp_enqueue_style( SLUG . '-photoswipe' ); }
 		}
 	}
 

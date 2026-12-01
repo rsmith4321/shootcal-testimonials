@@ -133,10 +133,8 @@ class Form {
 	private array $errors = array();
 
 	/**
-	 * Submitted values, echoed back into the form after a validation failure.
-	 *
-	 * The email is deliberately excluded: it is not needed to correct an error, and
-	 * keeping it out means it is never written into page markup.
+	 * Submitted values, echoed back into the uncached form after a refused submission
+	 * so the visitor does not lose their words.
 	 *
 	 * @var array<string,string>
 	 */
@@ -152,11 +150,6 @@ class Form {
 	 * collide.
 	 */
 	private string $id_base = 'sct-form-1';
-
-	/**
-	 * Forms rendered during this request.
-	 */
-	private int $instances = 0;
 
 	/**
 	 * Whether a dialog-mode form rendered during this request.
@@ -534,7 +527,7 @@ class Form {
 	 */
 	private function render_dialog( string $form ): string {
 		return sprintf(
-			'<dialog id="%1$s" class="sct-dialog sct-dialog--form" aria-labelledby="%2$s"><div class="sct-dialog__inner"><button type="button" class="sct-dialog__close" data-sct-close aria-label="%3$s">&#215;</button><div class="sct-dialog__content"><h2 class="sct-dialog__heading" id="%2$s">%4$s</h2>%5$s</div></div></dialog>',
+			'<dialog id="%1$s" class="sct-dialog sct-dialog--form" closedby="any" aria-labelledby="%2$s"><div class="sct-dialog__inner"><button type="button" class="sct-dialog__close" data-sct-close aria-label="%3$s">&#215;</button><div class="sct-dialog__content"><h2 class="sct-dialog__heading" id="%2$s">%4$s</h2>%5$s</div></div></dialog>',
 			esc_attr( $this->id_base . '-dialog' ),
 			esc_attr( $this->id_base . '-dialog-title' ),
 			esc_attr__( 'Close', 'shootcal-testimonials' ),
@@ -689,8 +682,8 @@ class Form {
 	/**
 	 * Optional email.
 	 *
-	 * The value is never echoed back, not even after a validation failure, so the address
-	 * is not written into page markup.
+	 * Never published publicly; echoed back only in the uncached same-request response
+	 * when a submission is refused so the visitor does not have to retype it.
 	 */
 	private function render_email(): string {
 		return $this->field(

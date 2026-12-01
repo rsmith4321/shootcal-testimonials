@@ -549,14 +549,19 @@ class Shortcode {
 				continue;
 			}
 
-			$out .= function_exists( 'mb_substr' ) ? mb_substr( $part, 0, 1 ) : substr( $part, 0, 1 );
+			$out .= function_exists( 'mb_substr' ) ? mb_substr( $part, 0, 1, 'UTF-8' ) : substr( $part, 0, 1 );
+			$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $out, 'UTF-8' ) : strlen( $out );
 
-			if ( strlen( $out ) >= 2 ) {
+			if ( $len >= 2 ) {
 				break;
 			}
 		}
 
-		return '' !== $out ? strtoupper( $out ) : '?';
+		if ( '' === $out ) {
+			return '?';
+		}
+
+		return function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $out, 'UTF-8' ) : strtoupper( $out );
 	}
 
 	/**
@@ -586,7 +591,7 @@ class Shortcode {
 		$by .= '</div>';
 
 		return sprintf(
-			'<dialog class="sct-dialog" id="%1$s" data-sct-dialog aria-labelledby="%1$s-title"><div class="sct-dialog__inner" tabindex="-1"><button type="button" class="sct-dialog__close" data-sct-close aria-label="%2$s">&#215;</button><div class="sct-dialog__media" data-sct-dialog-media></div><div class="sct-dialog__content"><h3 class="sct-dialog__heading" id="%1$s-title">%3$s</h3>%5$s%4$s<blockquote class="sct-dialog__quote" data-sct-dialog-quote></blockquote>%6$s</div></div></dialog>',
+			'<dialog class="sct-dialog" id="%1$s" data-sct-dialog closedby="any" aria-labelledby="%1$s-title"><div class="sct-dialog__inner" tabindex="-1"><button type="button" class="sct-dialog__close" data-sct-close aria-label="%2$s">&#215;</button><div class="sct-dialog__media" data-sct-dialog-media></div><div class="sct-dialog__content"><h3 class="sct-dialog__heading" id="%1$s-title">%3$s</h3>%5$s%4$s<blockquote class="sct-dialog__quote" data-sct-dialog-quote></blockquote>%6$s</div></div></dialog>',
 			esc_attr( $id ),
 			esc_attr__( 'Close', 'shootcal-testimonials' ),
 			sprintf(

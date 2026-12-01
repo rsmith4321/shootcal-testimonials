@@ -27,8 +27,8 @@ class Editor {
 			if ( in_array( $key, array( 'shootcal_testimonials_source', 'shootcal_testimonials_source_url' ), true ) ) { continue; }
 			$value = (string) get_post_meta( $post->ID, $key, true );
 			echo '<p><label for="' . esc_attr( $key ) . '"><strong>' . esc_html( $args['description'] ) . '</strong></label><br>';
-			if ( in_array( $key, array( 'shootcal_testimonials_source', 'shootcal_testimonials_source_lookup', 'shootcal_testimonials_rating' ), true ) ) {
-				$options = 'shootcal_testimonials_source' === $key ? Meta::SOURCES : ( 'shootcal_testimonials_rating' === $key ? array( '0', '1', '2', '3', '4', '5' ) : array_merge( array( '' ), Meta::LOOKUPS ) );
+			if ( in_array( $key, array( 'shootcal_testimonials_source_lookup', 'shootcal_testimonials_rating' ), true ) ) {
+				$options = 'shootcal_testimonials_rating' === $key ? array( '0', '1', '2', '3', '4', '5' ) : array_merge( array( '' ), Meta::LOOKUPS );
 				echo '<select id="' . esc_attr( $key ) . '" name="shootcal_testimonials_details[' . esc_attr( $key ) . ']">';
 				foreach ( $options as $option ) {
 					echo '<option value="' . esc_attr( (string) $option ) . '"' . selected( $value, (string) $option, false ) . '>' . esc_html( '' === $option ? __( 'Not researched', 'shootcal-testimonials' ) : (string) $option ) . '</option>';
