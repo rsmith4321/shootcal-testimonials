@@ -35,6 +35,31 @@ try{
  check(post_type_supports('shootcal_testimonial','custom-fields'),'REST metadata editable through core');
  $credit_before=Config::get('show_form_credit',false);Config::set('show_form_credit',false);check(!str_contains((new Form)->render([]),'sct-form__credit'),'credit absent when disabled');check(defined('DONOTCACHEPAGE')&&DONOTCACHEPAGE,'rendered form protects its nonce from page caching');Config::set('show_form_credit',true);$credit_html=(new Form)->render([]);check(str_contains($credit_html,'sct-form__credit')&&str_contains($credit_html,'https://shootcal.com/'),'opt-in form credit links to ShootCal');Config::set('show_form_credit',$credit_before);check(Config::defaults()['show_form_credit']===false,'new installation credit is opt-in');
  $pattern=wp_insert_post(['post_type'=>'wp_block','post_status'=>'publish','post_title'=>'Regression Form Pattern','post_content'=>'[shootcal_testimonial_form]']);$made[]=$pattern;$form_content=new ReflectionMethod(Assets::class,'content_has_form');check($form_content->invoke(new Assets,'<!-- wp:block {"ref":'.$pattern.'} /-->'),'synced form pattern is detected before page-cache headers');
+ $patternRef=static fn(int $id):string=>'<!-- wp:block {"ref":'.$id.'} /-->';
+ $storePattern=static function(string $content)use(&$made):int{
+  $id=wp_insert_post(wp_slash(['post_type'=>'wp_block','post_status'=>'publish','post_title'=>'Regression asset pattern','post_content'=>$content]));
+  $made[]=$id;return $id;
+ };
+ $dialog='<!-- wp:shootcal/testimonial-form {"mode": "dialog"} /-->';
+ $nested=$storePattern('<!-- wp:group --><div class="wp-block-group">'.$patternRef($storePattern($dialog)).'</div><!-- /wp:group -->');
+ $loop=$storePattern('Loop');wp_update_post(['ID'=>$loop,'post_content'=>$patternRef($loop)]);
+ $priorPost=$GLOBALS['post']??null;
+ try{
+  foreach([
+   'direct dialog'=>[$dialog,true,true],
+   'nested synced dialog'=>[$patternRef($nested),true,true],
+   'synced shortcode dialog'=>[$patternRef($storePattern('[shootcal_testimonial_form mode = dialog]')),true,true],
+   'synced inline form'=>[$patternRef($pattern),true,false],
+   'inline form with unrelated mode'=>['<!-- wp:other {"mode":"dialog"} /-->'.$patternRef($pattern),true,false],
+   'synced cycle without form'=>[$patternRef($loop),false,false],
+  ] as $case=>[$content,$style,$script]){
+   wp_dequeue_style('shootcal-testimonials');wp_dequeue_script('shootcal-testimonials');
+   $GLOBALS['post']=new WP_Post((object)['ID'=>5000,'post_content'=>$content,'filter'=>'raw']);
+   (new Assets)->enqueue_known_content();
+   check(wp_style_is('shootcal-testimonials','enqueued')===$style&&wp_script_is('shootcal-testimonials','enqueued')===$script,$case.' enqueues exactly its assets before head');
+  }
+ }finally{$GLOBALS['post']=$priorPost;}
+
  $_GET[Form::OPEN_QUERY_VAR]='1';$inline_html=(new Form)->render(['mode'=>'dialog']);check((bool)preg_match('/<div class="sct-form-wrap" id="sct-form-[^"]+-dialog">/',$inline_html),'no-script form target exists on inline wrapper');unset($_GET[Form::OPEN_QUERY_VAR]);
  $token_method=new ReflectionMethod(Form::class,'honeypot_token');$verify_method=new ReflectionMethod(Form::class,'is_honeypot_token');$old_ip=$_SERVER['REMOTE_ADDR']??null;$_SERVER['REMOTE_ADDR']='192.0.2.14';$token=$token_method->invoke(new Form,time());$tampered=substr($token,0,-1).(substr($token,-1)==='0'?'1':'0');check(strlen($token)===Form::TOKEN_LENGTH&&$verify_method->invoke(new Form,$token),'stateless honeypot acknowledgement is valid for its source');check(!$verify_method->invoke(new Form,$token.'a')&&!$verify_method->invoke(new Form,$tampered),'tampered honeypot acknowledgement is rejected');check(!$verify_method->invoke(new Form,$token_method->invoke(new Form,time()-Form::NOTICE_TTL-1)),'expired honeypot acknowledgement is rejected');$_SERVER['REMOTE_ADDR']='192.0.2.15';check(!$verify_method->invoke(new Form,$token),'honeypot acknowledgement is bound to its source');if($old_ip===null){unset($_SERVER['REMOTE_ADDR']);}else{$_SERVER['REMOTE_ADDR']=$old_ip;}
 

@@ -3,8 +3,8 @@ Contributors: rsmith4321
 Tags: testimonials,reviews,quotes,clients,google
 Requires at least: 6.4
 Requires PHP: 8.0
-Tested up to: 7.1
-Stable tag: 0.8.2
+Tested up to: 7.2
+Stable tag: 0.8.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,9 @@ ShootCal Testimonials registers its own exclusions with those four automatically
 Sixty per server-rendered page. New installations show 21 initially; with View more enabled, the default first-page total is 60. Later pages are linked and loaded on scroll. Saved site and block settings are preserved. The ceiling is a page-weight guard rather than a library limit.
 
 == Changelog ==
+
+= 0.8.3 =
+* Load review form styles and dialog controls on pages that use a synced pattern.
 
 = 0.8.2 =
 * A refused testimonial keeps what the visitor typed, and the page returns to the message explaining why. The confirmation after sending is also brought into view.
