@@ -332,6 +332,13 @@
 			} ).then( function ( html ) {
 				var page = new DOMParser().parseFromString( html, 'text/html' );
 				var incoming = page.getElementById( section.id );
+				if ( ! incoming ) {
+					// The id counts this plugin's lists, so it normally matches. A copy of this page
+					// cached by an older version numbered them differently: take the list in the
+					// same position instead.
+					var position = Array.prototype.indexOf.call( document.querySelectorAll( '.sct-testimonials' ), section );
+					incoming = page.querySelectorAll( '.sct-testimonials' )[ position ] || null;
+				}
 				if ( ! incoming ) { throw new Error( 'Review section missing' ); }
 				var known = {};
 				Array.prototype.forEach.call( grid.querySelectorAll( '[data-sct-post]' ), function ( card ) { known[ card.getAttribute( 'data-sct-post' ) ] = true; } );

@@ -87,7 +87,10 @@ class Schema {
 				continue;
 			}
 			$rating = Meta::normalize_rating( get_post_meta( $post->ID, META_PREFIX . 'rating', true ) );
-			$quote  = trim( wp_strip_all_tags( (string) $post->post_content, true ) );
+			// Plain text for JSON: tags removed, then entities decoded ("&amp;", "&lt;" and the
+			// like are how post_content holds the characters a reviewer typed).
+			$quote  = trim( html_entity_decode( wp_strip_all_tags( (string) $post->post_content, true ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			$author = Meta::plain_name( $post );
 
 			if ( '' === $quote ) {
 				continue;
@@ -100,11 +103,11 @@ class Schema {
 					'name'  => $name,
 				),
 				'reviewBody'    => $quote,
-				'name'          => get_the_title( $post ),
+				'name'          => $author,
 				'datePublished' => mysql2date( 'Y-m-d', $post->post_date ),
 				'author'        => array(
 					'@type' => 'Person',
-					'name'  => get_the_title( $post ),
+					'name'  => $author,
 				),
 			);
 

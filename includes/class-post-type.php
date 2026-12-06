@@ -89,6 +89,14 @@ class Post_Type {
 				'show_ui'      => true,
 				'show_in_rest' => true,
 				'rewrite'      => false,
+				// No WordPress query var for the taxonomy. Its default would be the taxonomy name,
+				// which is also the page filter's own parameter (Shortcode::QUERY_VAR). On any
+				// address WordPress does not already resolve to one post, above all the front
+				// page, a filter link such as /?shootcal_testimonials_category=weddings was then
+				// read as a request for that term's archive: the page was replaced by an archive
+				// (or a 404), and the filter never ran. Testimonials have no public archive; the
+				// admin list filters with taxonomy= and term=, which WordPress uses by itself.
+				'query_var'    => false,
 			)
 		);
 	}

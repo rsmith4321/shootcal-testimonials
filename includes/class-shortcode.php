@@ -67,6 +67,13 @@ class Shortcode {
 	public const QUERY_TERMS_MAX = 12;
 
 	/**
+	 * How many review lists this request has rendered. See instance_id().
+	 *
+	 * @var int
+	 */
+	private static $lists = 0;
+
+	/**
 	 * Hook registration.
 	 */
 	public function register(): void {
@@ -144,7 +151,7 @@ class Shortcode {
 			return '';
 		}
 
-		$instance = wp_unique_id( 'sct-list-' );
+		$instance = self::instance_id();
 		$next_url = 'show' === $more && $page < (int) $query->max_num_pages ? $this->page_url( $page + 1, $category, $instance ) : '';
 		$previous_url = 'show' === $more && $page > 1 ? $this->page_url( $page - 1, $category, $instance ) : '';
 		$rendered_posts = array();
@@ -212,6 +219,21 @@ class Shortcode {
 			(int) $query->found_posts,
 			$pagination
 		);
+	}
+
+	/**
+	 * The section id of the next review list on this page: sct-list-1, sct-list-2, ...
+	 *
+	 * View more fetches the next page of reviews from the same URL and looks for this
+	 * section by id, and the page and filter links carry it as their fragment, so the id has
+	 * to come out the same on every request for the page. wp_unique_id() does not give that:
+	 * its counter is shared with every other block, theme and plugin, so a signed-in view (the
+	 * toolbar), an A/B block or a cached page could number the list differently from the
+	 * anonymous follow-up request, and View more then found no section. Counting only this
+	 * plugin's own lists depends on nothing but the page's content.
+	 */
+	private static function instance_id(): string {
+		return 'sct-list-' . ( ++self::$lists );
 	}
 
 	/** Category links use ordinary same-site navigation, including without JavaScript. */
@@ -449,7 +471,7 @@ class Shortcode {
 
 		$classes     = array( 'sct-testimonial' );
 		$date        = mysql2date( get_option( 'date_format', 'F j, Y' ), $post->post_date );
-		$media       = $this->render_media( $post, $name, $classes );
+		$media       = $this->render_media( $post, Meta::plain_name( $post ), $classes );
 		$stars       = ( $rating > 0 && Config::get( 'show_rating', true ) ) ? $this->render_rating( $rating ) : '';
 		$source_line = $this->render_source( $post, $source );
 		$dialog_id   = $instance . '-dialog-' . $post->ID;
@@ -458,7 +480,7 @@ class Shortcode {
 			$classes[] = 'sct-testimonial--hidden';
 		}
 
-		$attribution = '<figcaption class="sct-testimonial__by"><span class="sct-testimonial__name">' . esc_html( $name ) . '</span>';
+		$attribution = '<figcaption class="sct-testimonial__by"><span class="sct-testimonial__name" id="' . esc_attr( $dialog_id . '-by' ) . '">' . esc_html( $name ) . '</span>';
 
 		if ( Config::get( 'show_date', true ) && '' !== $date ) {
 			$attribution .= '<span class="sct-testimonial__date">' . esc_html( $date ) . '</span>';
@@ -479,7 +501,7 @@ class Shortcode {
 
 		$full_photo = Config::get( 'show_photo', true ) && has_post_thumbnail( $post ) ? (string) wp_get_attachment_image_url( get_post_thumbnail_id( $post ), 'full' ) : '';
 		$card = sprintf(
-			'<figure class="%1$s" data-sct-card data-sct-post="%9$d" data-sct-photo="%10$s">%2$s<div class="sct-testimonial__body">%3$s<blockquote class="sct-testimonial__quote" data-sct-quote>%4$s</blockquote>%5$s%6$s</div><button type="button" class="sct-testimonial__open" data-sct-open aria-haspopup="dialog" aria-controls="%7$s">%8$s</button></figure>',
+			'<figure class="%1$s" data-sct-card data-sct-post="%9$d" data-sct-photo="%10$s">%2$s<div class="sct-testimonial__body">%3$s<blockquote class="sct-testimonial__quote" data-sct-quote>%4$s</blockquote>%5$s%6$s</div><button type="button" class="sct-testimonial__open" id="%7$s-open" data-sct-open aria-haspopup="dialog" aria-controls="%7$s" aria-labelledby="%7$s-open %7$s-by">%8$s</button></figure>',
 			esc_attr( implode( ' ', $classes ) ),
 			$media,
 			$stars,
@@ -536,20 +558,22 @@ class Shortcode {
 	/**
 	 * Up to two initials from a display name.
 	 *
-	 * @param string $name Reviewer name.
+	 * Takes the plain-text name (Meta::plain_name()), and the first letter or digit of each
+	 * word: a nickname in quotes or a bracketed word gives its letter, not the punctuation
+	 * (and never the "&" of an entity, which the texturized title used to give).
+	 *
+	 * @param string $name Reviewer name as plain text.
 	 */
 	private function initials( string $name ): string {
-		$parts = preg_split( '/\s+/', trim( $name ) ) ?: array();
+		$parts = preg_split( '/\s+/u', trim( $name ) ) ?: array();
 		$out   = '';
 
 		foreach ( $parts as $part ) {
-			$part = trim( $part );
-
-			if ( '' === $part ) {
+			if ( 1 !== preg_match( '/[\p{L}\p{N}]/u', $part, $first ) ) {
 				continue;
 			}
 
-			$out .= function_exists( 'mb_substr' ) ? mb_substr( $part, 0, 1, 'UTF-8' ) : substr( $part, 0, 1 );
+			$out .= $first[0];
 			$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $out, 'UTF-8' ) : strlen( $out );
 
 			if ( $len >= 2 ) {

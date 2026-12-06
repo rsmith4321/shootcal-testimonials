@@ -302,6 +302,21 @@ class Meta {
 	}
 
 	/**
+	 * The reviewer's display name as plain text.
+	 *
+	 * get_the_title() is for HTML: it runs the_title filters, so wptexturize turns quotes and
+	 * apostrophes into entities ("O&#8217;Brien"). That is right inside esc_html(), and wrong
+	 * for JSON-LD, an attribute built from parts of the name, or the monogram initials.
+	 *
+	 * @param \WP_Post $post Testimonial post.
+	 */
+	public static function plain_name( \WP_Post $post ): string {
+		$name = html_entity_decode( wp_strip_all_tags( (string) $post->post_title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		return trim( preg_replace( '/\s+/u', ' ', $name ) ?? $name );
+	}
+
+	/**
 	 * Clamp a rating to the 0 to 5 range. Zero means unrated and renders no stars.
 	 *
 	 * @param mixed $value Raw value.

@@ -83,4 +83,46 @@ try{
  $_POST['shootcal_testimonials_details_nonce']='invalid';$_POST['shootcal_testimonials_details']['shootcal_testimonials_source']='yelp';$editor->save($p);check(get_post_meta($p,'shootcal_testimonials_source',true)==='trustpilot','editor rejects a missing valid nonce');
  $_POST['shootcal_testimonials_details_nonce']=wp_create_nonce('shootcal_testimonials_review_details');wp_set_current_user(0);$editor->save($p);check(get_post_meta($p,'shootcal_testimonials_source',true)==='trustpilot','anonymous cannot alter review source');
 
+
+ // 0.8.4. (a) The page filter's parameter is not also a WordPress query var for the taxonomy.
+ wp_set_current_user(0);
+ check(get_taxonomy(ShootCalTestimonials\TAXONOMY)->query_var===false&&!in_array(Shortcode::QUERY_VAR,$GLOBALS['wp']->public_query_vars,true),'category filter parameter is not a WordPress taxonomy query var');
+ $term=wp_insert_term('Regression Filter',ShootCalTestimonials\TAXONOMY,['slug'=>'regression-filter']);$filtered=new WP_Query;$filtered->parse_query([Shortcode::QUERY_VAR=>'regression-filter']);if(!is_wp_error($term))wp_delete_term((int)$term['term_id'],ShootCalTestimonials\TAXONOMY);
+ check(!$filtered->is_tax&&!$filtered->is_archive,'the category filter parameter alone does not ask WordPress for a term archive');
+ // (b) A submitted review is text: nothing between "<" and ">" is dropped, and it is shown as typed.
+ $typed="Done in <2 hours with >300 photos & a 100%effort team <3\r\nSecond line <b>not bold</b> <script>alert(1)</script>\x07";
+ $expected="Done in <2 hours with >300 photos & a 100%effort team <3\nSecond line <b>not bold</b> <script>alert(1)</script>";
+ $_POST[Form::FIELD_QUOTE]=wp_slash($typed);$read=new ReflectionMethod(Form::class,'posted_quote');$got=$read->invoke(new Form);unset($_POST[Form::FIELD_QUOTE]);
+ check($got===$expected,'submitted review text keeps what is between < and >, percent text and line breaks');
+ $typedId=$insert->invoke(new Form,'Angle Brackets',$got,5,'','');$made[]=$typedId;
+ check(get_post($typedId)->post_content===htmlspecialchars($expected,ENT_NOQUOTES,'UTF-8')&&!str_contains(get_post($typedId)->post_content,'<'),'the stored review holds the typed characters as entities, with no markup');
+ wp_update_post(['ID'=>$typedId,'post_status'=>'publish']);
+ $shown=(new Shortcode)->render(['count'=>'60']);
+ check(str_contains($shown,esc_html($expected))&&!str_contains($shown,'<script>alert')&&!str_contains($shown,'<b>not bold'),'the review is shown exactly as typed, as text');
+ // (c) The list id is the same on every request for the page, whatever else used wp_unique_id() first.
+ $lists=new ReflectionProperty(Shortcode::class,'lists');$sectionId=static function(string $html):string{preg_match('/<section id="([^"]+)"/',$html,$m);return $m[1]??'';};
+ $lists->setValue(null,0);$first=(new Shortcode)->render(['count'=>'1','more'=>'show']);
+ for($i=0;$i<7;++$i)wp_unique_id('other-');
+ $lists->setValue(null,0);$again=(new Shortcode)->render(['count'=>'1','more'=>'show']);$third=(new Shortcode)->render(['count'=>'1','more'=>'show']);
+ check($sectionId($first)==='sct-list-1'&&$sectionId($again)===$sectionId($first),'View more list id does not depend on wp_unique_id');
+ check($sectionId($third)==='sct-list-2','a second list on the page gets the next id');
+ preg_match('/data-sct-next[^>]*|href="([^"]+)"[^>]*data-sct-next/',$again,$nextLink);check(!isset($nextLink[1])||str_ends_with(html_entity_decode($nextLink[1]),'#'.$sectionId($again)),'the next page link points at the same list id');
+ // (d) Names with quotes and apostrophes: plain in structured data and in the monogram, typographic on the card.
+ $nick=wp_insert_post(wp_slash(['post_type'=>'shootcal_testimonial','post_status'=>'publish','post_title'=>'"Ann" O\'Neil & Sons','post_content'=>'A complete review for the name checks, long enough.']));$made[]=$nick;update_post_meta($nick,'shootcal_testimonials_source','direct');
+ check(str_contains(get_the_title($nick),'&#8217;'),'fixture: WordPress texturizes the title');
+ $schema_before=Config::get('schema_enabled',false);Config::set('schema_enabled',true);
+ $schema=new ShootCalTestimonials\Schema;$schema->collect([get_post($nick),get_post($typedId)]);ob_start();$schema->output();$ld=(string)ob_get_clean();Config::set('schema_enabled',$schema_before);
+ preg_match('~<script type="application/ld\+json" class="sct-schema">(.*)</script>~s',$ld,$json);$graph=json_decode($json[1]??'',true)['@graph']??[];
+ $byName=[];foreach($graph as $node){if(($node['@type']??'')==='Review')$byName[$node['author']['name']]=$node;}
+ check(isset($byName['"Ann" O\'Neil & Sons'])&&$byName['"Ann" O\'Neil & Sons']['name']==='"Ann" O\'Neil & Sons'&&!str_contains($ld,'&#82')&&!str_contains($ld,'&amp;'),'structured data carries the plain reviewer name, no entities');
+ check(($byName['Angle Brackets']['reviewBody']??'')===str_replace("\n",' ',$expected),'structured data carries the review text as typed');
+ $nameCard=(new Shortcode)->render(['count'=>'60']);
+ check(1===preg_match('~sct-testimonial__media--monogram" aria-hidden="true"><span>AO</span>~',$nameCard),'monogram initials come from the letters of the name, not quotes or entities');
+ check(str_contains($nameCard,'O&#8217;Neil &amp; Sons</span>'),'the card still shows the typographic name');
+ // (e) Every "Read full review" control has its own accessible name: the visible words, then the reviewer.
+ $doc=new DOMDocument;libxml_use_internal_errors(true);$doc->loadHTML('<?xml encoding="UTF-8"><div>'.$nameCard.'</div>');libxml_clear_errors();$xp=new DOMXPath($doc);
+ $names=[];$labelled=true;foreach($xp->query('//button[@data-sct-open]') as $open){$parts=[];foreach(preg_split('/\s+/',(string)$open->getAttribute('aria-labelledby'),-1,PREG_SPLIT_NO_EMPTY) as $ref){$hits=$xp->query('//*[@id="'.$ref.'"]');if($hits->length!==1){$labelled=false;continue;}$parts[]=trim($hits->item(0)->textContent);}
+  if(count($parts)!==2||$parts[0]!==trim($open->textContent)||$parts[1]==='')$labelled=false;$names[]=implode(' ',$parts);}
+ check($labelled&&count($names)>=3&&count($names)===count(array_unique($names)),'each Read full review control is named for its reviewer, starting with its visible words');
+ check(in_array('Read full review “Ann” O’Neil & Sons',$names,true),'the accessible name reads the reviewer as shown on the card');
 }catch(Throwable $e){fwrite(STDERR,"FAIL ".$e->getMessage()."\n");exit(1);}finally{foreach($made as $id)wp_delete_post($id,true);$_POST=[];unset($_REQUEST['_wp_http_referer']);}

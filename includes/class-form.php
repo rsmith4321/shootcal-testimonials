@@ -346,7 +346,7 @@ class Form {
 				'post_status'    => 'pending',
 				'post_author'    => get_current_user_id(),
 				'post_title'     => $name,
-				'post_content'   => $quote,
+				'post_content'   => self::stored_quote( $quote ),
 				'post_date'      => current_time( 'mysql' ),
 				'post_date_gmt'  => current_time( 'mysql', true ),
 				'comment_status' => 'closed',
@@ -985,15 +985,45 @@ class Form {
 	/**
 	 * Read and sanitize the quote.
 	 *
-	 * sanitize_textarea_field() strips tags and keeps line breaks, which is what the
-	 * renderer and the stylesheet both expect.
+	 * The review is plain text, never markup, so it is cleaned as text and its line breaks
+	 * are kept. sanitize_textarea_field() is not used here: it reads "<" ... ">" as a tag and
+	 * silently drops what lies between them ("done in <2 hours with >300 photos" lost its
+	 * middle), and it removes percent sequences such as the "%ef" in "100%effort". The
+	 * returned text still holds a typed "<", ">" or "&"; stored_quote() encodes them for
+	 * post_content and every output escapes them.
 	 */
 	private function posted_quote(): string {
 		if ( ! isset( $_POST[ self::FIELD_QUOTE ] ) || is_array( $_POST[ self::FIELD_QUOTE ] ) ) {
 			return '';
 		}
 
-		return sanitize_textarea_field( wp_unslash( (string) $_POST[ self::FIELD_QUOTE ] ) );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned as plain text below.
+		return self::plain_quote( wp_unslash( (string) $_POST[ self::FIELD_QUOTE ] ) );
+	}
+
+	/**
+	 * Clean a submitted review as plain text: valid UTF-8, Unix line breaks, no control
+	 * characters, no trailing spaces on a line. Nothing the visitor can read is removed.
+	 *
+	 * @param string $text Unslashed text from the request.
+	 */
+	public static function plain_quote( string $text ): string {
+		$text = wp_check_invalid_utf8( $text );
+		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
+		$text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text ) ?? '';
+		$text = preg_replace( '/[ \t]+\n/', "\n", $text ) ?? $text;
+
+		return trim( $text );
+	}
+
+	/**
+	 * A plain-text review as post_content, which is HTML: "<", ">" and "&" become entities,
+	 * so the renderer (which removes tags, then decodes entities) shows exactly what was typed.
+	 *
+	 * @param string $quote Plain text from plain_quote().
+	 */
+	public static function stored_quote( string $quote ): string {
+		return htmlspecialchars( $quote, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 	}
 
 	/**
