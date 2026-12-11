@@ -1099,7 +1099,8 @@ class Form {
 		}
 
 		if ( ! wp_style_is( SLUG, 'registered' ) && ! wp_style_is( SLUG, 'enqueued' ) && ! wp_style_is( SLUG, 'done' ) ) {
-			wp_register_style( SLUG, PLUGIN_URL . 'assets/css/frontend.css', array(), VERSION );
+			$css = Assets::asset_path( 'assets/css/frontend.css' );
+			wp_register_style( SLUG, PLUGIN_URL . $css, array(), Assets::version_for( $css ) );
 		}
 
 		wp_enqueue_style( SLUG );
@@ -1109,7 +1110,8 @@ class Form {
 		// enqueuing twice is a no-op, so this only covers form-only pages.
 		if ( $this->dialog_used ) {
 			if ( ! wp_script_is( SLUG, 'registered' ) && ! wp_script_is( SLUG, 'enqueued' ) && ! wp_script_is( SLUG, 'done' ) ) {
-				wp_register_script( SLUG, PLUGIN_URL . 'assets/js/frontend.js', array(), VERSION, true );
+				$js = Assets::asset_path( 'assets/js/frontend.js' );
+				wp_register_script( SLUG, PLUGIN_URL . $js, array(), Assets::version_for( $js ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
 			}
 
 			wp_enqueue_script( SLUG );

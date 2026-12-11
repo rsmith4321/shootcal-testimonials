@@ -106,24 +106,44 @@ class Assets {
 	}
 
 	/**
+	 * Prefer the sibling .min.css / .min.js build when present (unless SCRIPT_DEBUG is on).
+	 */
+	public static function asset_path( string $relative ): string {
+		if ( ! ( defined( 'SCRIPT_DEBUG' ) && \SCRIPT_DEBUG ) ) {
+			$min = preg_replace( '/(?<!\.min)\.(css|js)$/', '.min.$1', $relative );
+			if ( is_string( $min ) && $min !== $relative && is_file( PLUGIN_DIR . $min ) ) {
+				return $min;
+			}
+		}
+		return $relative;
+	}
+
+	/**
 	 * Register handles without enqueuing them.
 	 */
 	public function register_assets(): void {
+		$css = self::asset_path( 'assets/css/frontend.css' );
 		wp_register_style(
 			SLUG,
-			PLUGIN_URL . 'assets/css/frontend.css',
+			PLUGIN_URL . $css,
 			array(),
-			self::version_for( 'assets/css/frontend.css' )
+			self::version_for( $css )
 		);
-		wp_register_style( SLUG . '-photoswipe', PLUGIN_URL . 'assets/photoswipe/photoswipe.css', array(), self::version_for( 'assets/photoswipe/photoswipe.css' ) );
+		$ps_css = self::asset_path( 'assets/photoswipe/photoswipe.css' );
+		wp_register_style( SLUG . '-photoswipe', PLUGIN_URL . $ps_css, array(), self::version_for( $ps_css ) );
 
 		if ( ! wp_script_is( SLUG, 'registered' ) ) {
+			$js = self::asset_path( 'assets/js/frontend.js' );
+			$ps_js = self::asset_path( 'assets/photoswipe/photoswipe.esm.js' );
 			wp_register_script(
 				SLUG,
-				PLUGIN_URL . 'assets/js/frontend.js',
+				PLUGIN_URL . $js,
 				array(),
-				self::version_for( 'assets/js/frontend.js' ),
-				true
+				self::version_for( $js ),
+				array(
+					'in_footer' => true,
+					'strategy'  => 'defer',
+				)
 			);
 			wp_localize_script(
 				SLUG,
@@ -133,7 +153,7 @@ class Assets {
 					'shownSingular' => __( '%shown% of %total% testimonial shown', 'shootcal-testimonials' ),
 					/* translators: %shown% is the visible review count; %total% is the total rendered count. */
 					'shownPlural'   => __( '%shown% of %total% testimonials shown', 'shootcal-testimonials' ),
-					'photoSwipeUrl' => PLUGIN_URL . 'assets/photoswipe/photoswipe.esm.js?ver=' . rawurlencode( self::version_for( 'assets/photoswipe/photoswipe.esm.js' ) ),
+					'photoSwipeUrl' => PLUGIN_URL . $ps_js . '?ver=' . rawurlencode( self::version_for( $ps_js ) ),
 					'moreReviews'   => __( 'More reviews are available', 'shootcal-testimonials' ),
 					'continueReviews' => __( 'Continue to the next reviews', 'shootcal-testimonials' ),
 					'loadingReviews' => __( 'Loading more reviews…', 'shootcal-testimonials' ),
