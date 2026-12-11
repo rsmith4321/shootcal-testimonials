@@ -125,4 +125,19 @@ try{
   if(count($parts)!==2||$parts[0]!==trim($open->textContent)||$parts[1]==='')$labelled=false;$names[]=implode(' ',$parts);}
  check($labelled&&count($names)>=3&&count($names)===count(array_unique($names)),'each Read full review control is named for its reviewer, starting with its visible words');
  check(in_array('Read full review “Ann” O’Neil & Sons',$names,true),'the accessible name reads the reviewer as shown on the card');
+ // 0.8.6. Inline button_label, customer editor simplification with star labels, and delegated settings capability.
+ $inlineBtn=(new Form)->render(['button_label'=>'Share your story']);
+ check(str_contains($inlineBtn,'>Share your story</button>'),'inline form applies custom button_label');
+ $dialogBtn=(new Form)->render(['mode'=>'dialog','button_label'=>'Open review form']);
+ check(str_contains($dialogBtn,'>Open review form</a>')&&str_contains($dialogBtn,'>Send testimonial</button>'),'dialog form keeps button_label on trigger and default submit label');
+ wp_set_current_user($admin->ID);
+ $customerFilter=static fn():bool=>true;
+ add_filter('shootcal_testimonials_customer_editor',$customerFilter);
+ ob_start();$editor->render(get_post($p));$cust_html=ob_get_clean();
+ remove_filter('shootcal_testimonials_customer_editor',$customerFilter);
+ check(str_contains($cust_html,'5 stars')&&str_contains($cust_html,'No rating')&&!str_contains($cust_html,'shootcal_testimonials_source_lookup')&&!str_contains($cust_html,'shootcal_testimonials_consent_note'),'customer editor hides internal provenance fields and labels star ratings');
+ $capFilter=static fn():string=>'edit_theme_options';
+ add_filter('shootcal_testimonials_settings_cap',$capFilter);
+ check(ShootCalTestimonials\Settings::capability()==='edit_theme_options','settings capability is filterable');
+ remove_filter('shootcal_testimonials_settings_cap',$capFilter);
 }catch(Throwable $e){fwrite(STDERR,"FAIL ".$e->getMessage()."\n");exit(1);}finally{foreach($made as $id)wp_delete_post($id,true);$_POST=[];unset($_REQUEST['_wp_http_referer']);}

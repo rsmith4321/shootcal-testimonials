@@ -137,6 +137,7 @@ class Block {
 					'lines'   => Shortcode::CLAMP_LINES,
 				),
 				'ceiling'   => Shortcode::CEILING,
+				'addNewUrl' => admin_url( 'post-new.php?post_type=' . POST_TYPE ),
 				// The quote clamp range Shortcode::render() enforces, restated here so the
 				// editor control cannot offer a value the renderer would silently reject.
 				'clamp'     => array(

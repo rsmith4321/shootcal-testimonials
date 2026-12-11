@@ -40,6 +40,18 @@ class Settings {
 	}
 
 	/**
+	 * Capability required to open and save layout/display settings.
+	 *
+	 * Hosts may delegate this to a narrower site-owner capability while keeping
+	 * structured data, form credit, and permalink settings limited to manage_options.
+	 */
+	public static function capability(): string {
+		$cap = apply_filters( 'shootcal_testimonials_settings_cap', self::CAPABILITY );
+
+		return is_string( $cap ) && '' !== $cap ? $cap : self::CAPABILITY;
+	}
+
+	/**
 	 * Add the submenu under Testimonials.
 	 */
 	public function add_page(): void {
@@ -47,7 +59,7 @@ class Settings {
 			'edit.php?post_type=' . POST_TYPE,
 			__( 'Testimonial Settings', 'shootcal-testimonials' ),
 			__( 'Settings', 'shootcal-testimonials' ),
-			self::CAPABILITY,
+			self::capability(),
 			SLUG . '-settings',
 			array( $this, 'render_page' )
 		);
@@ -64,26 +76,31 @@ class Settings {
 		if ( ! is_string( $_POST['shootcal_testimonials_settings_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['shootcal_testimonials_settings_nonce'] ) ), self::NONCE ) ) {
 			wp_die( esc_html__( 'Security check failed. Please try again.', 'shootcal-testimonials' ) );
 		}
-		if ( ! current_user_can( self::CAPABILITY ) ) {
+		if ( ! current_user_can( self::capability() ) ) {
 			wp_die( esc_html__( 'You do not have permission to change these settings.', 'shootcal-testimonials' ) );
 		}
+		$can_manage_advanced = current_user_can( self::CAPABILITY );
 		$current = get_option( OPTION_KEY, array() );
 		$current = is_array( $current ) ? $current : array();
 		$next = array_merge( Config::defaults(), $current );
 		$scalar = static function ( string $key, string $fallback = '' ): string {
 			return isset( $_POST[ $key ] ) && is_scalar( $_POST[ $key ] ) ? wp_unslash( (string) $_POST[ $key ] ) : $fallback;
 		};
-		$next['business_name'] = sanitize_text_field( $scalar( 'business_name' ) );
-		$as_of = trim( $scalar( 'rating_as_of' ) );
-		$next['rating_as_of'] = Config::valid_as_of_date( $as_of ) ? $as_of : '';
 		$next['default_columns'] = Config::normalize_columns( $scalar( 'default_columns', '3' ) );
 		$next['default_count'] = max( 1, min( Shortcode::CEILING, (int) $scalar( 'default_count', '21' ) ) );
 		$next['default_more'] = 'show' === $scalar( 'default_more' ) ? 'show' : 'hide';
-		foreach ( array( 'schema_enabled', 'show_photo', 'show_rating', 'show_date', 'show_category', 'show_source', 'show_form_credit', 'public_single_urls' ) as $flag ) {
+		$flags = array( 'show_photo', 'show_rating', 'show_date', 'show_category', 'show_source' );
+		if ( $can_manage_advanced ) {
+			$next['business_name'] = sanitize_text_field( $scalar( 'business_name' ) );
+			$as_of = trim( $scalar( 'rating_as_of' ) );
+			$next['rating_as_of'] = Config::valid_as_of_date( $as_of ) ? $as_of : '';
+			$flags = array_merge( $flags, array( 'schema_enabled', 'show_form_credit', 'public_single_urls' ) );
+		}
+		foreach ( $flags as $flag ) {
 			$next[ $flag ] = '1' === $scalar( $flag );
 		}
 		update_option( OPTION_KEY, $next, false );
-		if ( (bool) ( $current['public_single_urls'] ?? false ) !== $next['public_single_urls'] ) {
+		if ( $can_manage_advanced && (bool) ( $current['public_single_urls'] ?? false ) !== $next['public_single_urls'] ) {
 			( new Post_Type() )->register_post_type();
 			flush_rewrite_rules( false );
 		}
@@ -105,14 +122,15 @@ class Settings {
 	 * Render the settings page.
 	 */
 	public function render_page(): void {
-		if ( ! current_user_can( self::CAPABILITY ) ) {
+		if ( ! current_user_can( self::capability() ) ) {
 			return;
 		}
 
 		Config::ensure_defaults();
 
-		$columns = Config::normalize_columns( Config::get( 'default_columns' ) );
-		$count   = (int) Config::get( 'default_count' );
+		$can_manage_advanced = current_user_can( self::CAPABILITY );
+		$columns             = Config::normalize_columns( Config::get( 'default_columns' ) );
+		$count               = (int) Config::get( 'default_count' );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Testimonial Settings', 'shootcal-testimonials' ); ?></h1>
@@ -186,6 +204,7 @@ class Settings {
 							<?php endforeach; ?>
 						</td>
 					</tr>
+					<?php if ( $can_manage_advanced ) : ?>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Form credit', 'shootcal-testimonials' ); ?></th>
 						<td><label><input type="checkbox" name="show_form_credit" value="1" <?php checked( (bool) Config::get( 'show_form_credit', false ) ); ?> /> <?php esc_html_e( 'Show a small ShootCal Testimonials link below the review form', 'shootcal-testimonials' ); ?></label><p class="description"><?php esc_html_e( 'Optional and off by default. Uncheck this to remove the credit.', 'shootcal-testimonials' ); ?></p></td>
@@ -197,8 +216,10 @@ class Settings {
 							<p class="description"><?php esc_html_e( 'Off by default. Testimonials normally render inside lists, which is how the existing site works.', 'shootcal-testimonials' ); ?></p>
 						</td>
 					</tr>
+					<?php endif; ?>
 				</table>
 
+				<?php if ( $can_manage_advanced ) : ?>
 				<h2><?php esc_html_e( 'Review structured data', 'shootcal-testimonials' ); ?></h2>
 
 				<div class="notice notice-warning inline" style="max-width:720px">
@@ -237,6 +258,7 @@ class Settings {
 						</td>
 					</tr>
 				</table>
+				<?php endif; ?>
 
 				<?php submit_button(); ?>
 			</form>

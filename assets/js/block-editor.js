@@ -46,6 +46,7 @@
 	var ToggleControl   = wp.components.ToggleControl;
 
 	var InspectorControls = wp.blockEditor.InspectorControls;
+	var useBlockProps     = wp.blockEditor.useBlockProps;
 	var Fragment          = wp.element.Fragment;
 
 	var BLOCK_NAME = 'shootcal/testimonials';
@@ -260,16 +261,34 @@
 	 * @return {Object} Element.
 	 */
 	function EmptyPreview( props ) {
+		var children = [
+			createElement(
+				'p',
+				{ key: 'message' },
+				__( 'No published testimonials match these settings yet.', 'shootcal-testimonials' ),
+				' ',
+				__( 'Publish one under Testimonials, or clear the category filter in the block settings.', 'shootcal-testimonials' )
+			)
+		];
+
+		if ( config.addNewUrl ) {
+			children.push(
+				createElement(
+					Button,
+					{
+						key: 'add',
+						variant: 'secondary',
+						href: config.addNewUrl
+					},
+					__( 'Add a testimonial', 'shootcal-testimonials' )
+				)
+			);
+		}
+
 		return createElement(
 			Placeholder,
 			{ className: props.className },
-			createElement(
-				'p',
-				null,
-				__( 'No published testimonials match these settings yet.', 'shootcal-testimonials' ),
-				' ',
-				__( 'Publish one under Testimonials, or clear the category filter above.', 'shootcal-testimonials' )
-			)
+			children
 		);
 	}
 
@@ -284,6 +303,7 @@
 	function Edit( props ) {
 		var attributes    = props.attributes;
 		var setAttributes = props.setAttributes;
+		var blockProps    = 'function' === typeof useBlockProps ? useBlockProps() : {};
 
 		var count   = 'number' === typeof attributes.count ? attributes.count : DEF_COUNT;
 		var total   = 'number' === typeof attributes.total ? attributes.total : DEF_TOTAL;
@@ -440,11 +460,15 @@
 					} )
 				)
 			),
-			createElement( ServerSideRender, {
-				block: BLOCK_NAME,
-				attributes: attributes,
-				EmptyResponsePlaceholder: EmptyPreview
-			} )
+			createElement(
+				'div',
+				blockProps,
+				createElement( ServerSideRender, {
+					block: BLOCK_NAME,
+					attributes: attributes,
+					EmptyResponsePlaceholder: EmptyPreview
+				} )
+			)
 		);
 	}
 

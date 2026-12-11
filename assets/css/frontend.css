@@ -630,6 +630,7 @@
 	position: relative;
 	max-width: 44rem;
 	margin-block: 3rem;
+	margin-inline: auto;
 }
 
 .sct-form {
@@ -684,6 +685,7 @@
 .sct-form input[type="email"],
 .sct-form select,
 .sct-form textarea {
+	box-sizing: border-box;
 	width: 100%;
 	padding: 0.66rem 0.8rem;
 	border: 1px solid rgba( 15, 23, 42, 0.18 );

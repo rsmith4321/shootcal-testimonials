@@ -477,7 +477,7 @@ class Form {
 		$form .= $this->render_rating();
 		$form .= $this->render_category( $preselect );
 		$form .= $this->render_email();
-		$form .= $this->render_submit();
+		$form .= $this->render_submit( 'dialog' === $atts['mode'] ? '' : (string) $atts['button_label'] );
 		if ( Config::get( 'show_form_credit', false ) ) {
 			$form .= '<p class="sct-form__credit"><a href="' . esc_url( 'https://shootcal.com/' ) . '" rel="nofollow noopener" target="_blank">' . esc_html__( 'ShootCal Testimonials', 'shootcal-testimonials' ) . '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'shootcal-testimonials' ) . '</span></a></p>';
 		}
@@ -704,11 +704,16 @@ class Form {
 
 	/**
 	 * Submit control and the expectation it sets.
+	 *
+	 * @param string $label Optional custom submit button label for inline mode.
 	 */
-	private function render_submit(): string {
+	private function render_submit( string $label = '' ): string {
+		$text = trim( $label );
+		$text = '' !== $text ? $text : __( 'Send testimonial', 'shootcal-testimonials' );
+
 		return sprintf(
 			'<p class="sct-form__actions"><button type="submit" class="sct-form__submit">%1$s</button><span class="sct-form__note">%2$s</span></p>',
-			esc_html__( 'Send testimonial', 'shootcal-testimonials' ),
+			esc_html( $text ),
 			esc_html__( 'Submissions are reviewed before they appear on the site.', 'shootcal-testimonials' )
 		);
 	}

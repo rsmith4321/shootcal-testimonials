@@ -4,7 +4,7 @@ Tags: testimonials,reviews,quotes,clients,google
 Requires at least: 6.4
 Requires PHP: 8.0
 Tested up to: 7.2
-Stable tag: 0.8.5
+Stable tag: 0.8.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -134,6 +134,11 @@ ShootCal Testimonials registers its own exclusions with those four automatically
 Sixty per server-rendered page. New installations show 21 initially; with View more enabled, the default first-page total is 60. Later pages are linked and loaded on scroll. Saved site and block settings are preserved. The ceiling is a page-weight guard rather than a library limit.
 
 == Changelog ==
+
+= 0.8.6 =
+* Wrap the Testimonials block editor component with Block API v3 block props, clarify the empty-state guidance, and add a direct button to create a testimonial.
+* Allow hosts to filter Testimonial Settings access while keeping structured data and single-permalink controls restricted to site administrators, and simplify the review metadata box for managed customer sites with readable star-rating labels.
+* Apply custom button labels to inline submission forms and keep form inputs aligned cleanly within their container.
 
 = 0.8.5 =
 * Serves minified front-end CSS, JavaScript, and PhotoSwipe lightbox assets by default (falling back to source files when SCRIPT_DEBUG is enabled) and defers the front-end script so it does not block page rendering.
